@@ -61,6 +61,16 @@ function guardar(e,ej,dia,serie,ahora){ // serie nueva; se niega si el ejercicio
   if(!r){r={id:ahora+"-"+ej,ej,dia,series:[]};e.registros.push(r)}
   r.series.push({...serie,t:ahora});return{reg:r,n:r.series.length-1};
 }
+// ---------- días anteriores ----------
+// De un día pasado se sabe la fecha, no la hora: se anota al mediodía. Hay un registro por ejercicio y por día.
+const iso=t=>{const d=new Date(t);return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+const mediodia=f=>new Date(f+"T12:00").getTime();
+const delDia=(e,ej,f)=>de(e,ej).filter(r=>iso(fin(r))===f).at(-1)||null;
+function guardarEn(e,ej,dia,serie,f){
+  let r=delDia(e,ej,f);const t=r?fin(r):mediodia(f);
+  if(!r){r={id:t+"-"+ej,ej,dia,series:[]};e.registros.push(r)}
+  r.series.push({...serie,t});return{reg:r,n:r.series.length-1};
+}
 const corregir=(reg,n,serie)=>{reg.series[n]={...serie,t:reg.series[n].t}}; // no mueve la hora: corregir no alarga el bloqueo
 const duracion=ms=>{const m=Math.max(1,Math.ceil(ms/6e4)),h=Math.floor(m/60);return h?`${h} h`+(m%60?` ${m%60} min`:""):`${m} min`};
 
@@ -69,8 +79,8 @@ const tope=l=>Math.max(...l.map(s=>s.peso));
 const trabajo=l=>l.filter(s=>s.peso===tope(l));
 const rm=l=>Math.max(...l.map(s=>s.peso*(1+s.rep/30)));
 // Referencia: de la última vez en cada día, la de más peso (si empatan, la más reciente)
-function referencia(e,ej,menos){
-  const h=de(e,ej).filter(r=>r!==menos&&(!menos||fin(r)<fin(menos))),u={};for(const r of h)u[r.dia]=r;
+function referencia(e,ej,menos,antes=Infinity){
+  const h=de(e,ej).filter(r=>r!==menos&&fin(r)<(menos?fin(menos):antes)),u={};for(const r of h)u[r.dia]=r;
   return Object.values(u).sort((a,b)=>tope(a.series)-tope(b.series)||fin(a)-fin(b)).at(-1)||null;
 }
 function sugerir(ref,salto){ // doble progresión: de 8 a 12 repeticiones y después más peso
@@ -117,6 +127,6 @@ function leerCopia(texto){ // valida una copia antes de reemplazar los datos
   }
   return e;
 }
-const L={HORA,MARGEN,BLOQUEO,DIAS,MUSCULOS,norma,fmt,num,nuevo,buscar,agregar,renombrar,fin,de,estado,valida,guardar,corregir,duracion,tope,trabajo,rm,referencia,sugerir,mensaje,consejo,leerCopia};
+const L={HORA,MARGEN,BLOQUEO,DIAS,MUSCULOS,norma,fmt,num,nuevo,buscar,agregar,renombrar,fin,de,estado,valida,guardar,iso,mediodia,delDia,guardarEn,corregir,duracion,tope,trabajo,rm,referencia,sugerir,mensaje,consejo,leerCopia};
 if(typeof module!=="undefined")module.exports=L;else raiz.L=L;
 })(this);

@@ -19,3 +19,8 @@ t("valores imposibles",()=>{for(const[p,r]of[["",8],[0,8],[501,8],[20,0],[20,51]
 t("copia: ida y vuelta, y rechaza basura",()=>{const e=L.nuevo("Ana");sesion(e,"triceps","PECHO",[[20,10]],T);a.deepEqual(L.leerCopia(JSON.stringify(e)),e);a.equal(L.leerCopia("hola"),null);a.equal(L.leerCopia("{}"),null);a.equal(L.leerCopia("null"),null);
  const m=JSON.parse(JSON.stringify(e));m.registros.push({ej:"x"},null,{ej:"triceps",dia:"PECHO",series:[{peso:-1}]});a.equal(L.leerCopia(JSON.stringify(m)).registros.length,1)});
 t("duración",()=>{a.equal(L.duracion(90*6e4),"1 h 30 min");a.equal(L.duracion(1),"1 min");a.equal(L.duracion(2*H),"2 h")});
+t("días anteriores: un registro por día, sin mover el bloqueo de hoy",()=>{const e=L.nuevo("A"),x=(f,p)=>L.guardarEn(e,"triceps","PECHO",s(p,10),f);
+ x("2027-01-04",20);x("2027-01-04",22);x("2027-01-02",18);a.equal(L.de(e,"triceps").length,2);a.equal(L.delDia(e,"triceps","2027-01-04").series.length,2);a.equal(L.delDia(e,"triceps","2027-01-03"),null);
+ const m=L.mediodia("2027-01-04");a.equal(L.estado(e,"triceps",m+23*H).tipo,"bloqueado");a.equal(L.estado(e,"triceps",m+24*H).tipo,"libre");
+ a.equal(L.tope(L.referencia(e,"triceps",null,L.mediodia("2027-01-03")).series),18);a.equal(L.referencia(e,"triceps",null,L.mediodia("2027-01-01")),null);
+ a.equal(L.mensaje(e,L.delDia(e,"triceps","2027-01-04"),2.5,false).tipo,"sube")});

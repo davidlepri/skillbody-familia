@@ -35,6 +35,17 @@ await p.click("#nav-rutina");await p.click("#b-copia");const t=await p.inputValu
 const y=await b.newContext(),q=await y.newPage();await q.route(/googleapis|gstatic/,r=>r.abort());await q.clock.install({time:new Date("2027-01-05T18:10:00-03:00")});await q.goto("http://localhost:8123/");await q.click("text=Ya tengo una copia");await q.fill("#c-pegar","x");await q.click("dialog .si");a.match(await q.innerText("dialog"),/no se puede leer/);await q.fill("#c-pegar",t);await q.click("dialog .si");a.match(await q.innerText("#hola"),/Ana/);
 await p.evaluate(()=>navigator.serviceWorker.ready);await p.reload();await x.setOffline(true);await p.reload();a.match(await p.innerText("#hola"),/Ana/);await x.setOffline(false);
 for(const w of[320,390]){await p.setViewportSize({width:w,height:700});for(const v of["entrenar","progreso","consejos","rutina"]){await p.click("#nav-"+v);a.doesNotMatch(await p.innerText("body"),/null|undefined|NaN/);a.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),v+w)}}
+await p.click("#nav-entrenar");await p.setViewportSize({width:390,height:844});
+await p.fill("#fecha","2027-01-02");a.match(await p.innerText("#dia-pasado"),/sábado,? 2 de enero/);
+await p.locator("#dias button").nth(2).click();a.equal(await p.locator("#reloj").isVisible(),false);
+await serie("press-plano",0,"40","9");await serie("press-plano",1,"40","9");a.equal(await p.locator("#reloj").isVisible(),false);a.equal(await p.locator("#sem-3.hecho").count(),1);
+await p.screenshot({path:"/tmp/s5.png"});
+await p.click("text=Volver a hoy");a.equal(await p.inputValue("#fecha"),"2027-01-05");a.equal(await p.locator("#dia-pasado").count(),0);
+await p.locator("#dias button").nth(2).click();a.match(await caja("press-plano").innerText(),/Antes \(2 ene\): 40×9/);
+await p.locator("#sem-5").click();a.match(await caja("press-inclinado").innerText(),/punto de partida/);a.equal(await p.inputValue("#p-press-inclinado-0"),"25");
+await p.fill("#fecha","2027-02-01");a.equal(await p.inputValue("#fecha"),"2027-01-05");
+await p.reload();a.match(await p.innerText("#hola"),/Ana/);
+await p.setViewportSize({width:320,height:700});a.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 a.deepEqual(err,[]);console.log("e2e OK");
 }finally{await b?.close();srv.kill()}
 })().catch(e=>{console.error(e);process.exitCode=1});

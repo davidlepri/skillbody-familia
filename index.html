@@ -28,6 +28,12 @@ button{cursor:pointer;font-weight:600;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .dias{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
 .dias button{background:none;border-color:#ffffff99;color:#fff}.dias [aria-pressed=true]{background:#fff;color:#a50d26}
+.arriba{display:flex;justify-content:space-between;align-items:center;gap:12px}.arriba input{width:auto;flex:0 1 auto;color:var(--ink);font-size:16px;font-weight:600;padding:0 8px}
+#semana{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:10px}
+#semana button{border:0;background:none;color:#fff;padding:0;font-size:14px;font-weight:500;line-height:1.2}
+#semana b{display:grid;place-items:center;width:32px;height:32px;margin:2px auto 0;border-radius:50%;border:1px solid #ffffff80;font-size:15px}
+#semana .hecho b{background:#fff;color:#8f0b21}#semana [aria-pressed=true] b{outline:2px solid #fff;outline-offset:2px}
+header :focus-visible{outline-color:#fff}
 .ej{background:var(--card);border-radius:14px;padding:12px;margin-bottom:12px}
 .sub{color:var(--sub);font-size:15px;margin:3px 0 0}.mal{color:var(--mal);font-weight:600}
 .fila{display:grid;grid-template-columns:52px repeat(3,minmax(0,1fr));gap:6px;align-items:center;margin-top:6px;text-align:center}
@@ -53,7 +59,7 @@ dialog{width:min(560px,calc(100% - 24px));max-height:88dvh;overflow:auto;border:
 </style>
 </head>
 <body>
-<header><div class="w"><h1>SKILLBODY Familia</h1><p id="hola" style="margin:2px 0 0"></p><div class="dias" id="dias" role="group" aria-label="Día de entrenamiento" hidden></div></div></header>
+<header><div class="w"><div class="arriba"><h1>SKILLBODY Familia</h1><input id="fecha" type="date" aria-label="Fecha del entrenamiento" hidden></div><p id="hola" style="margin:2px 0 0"></p><div id="semana" role="group" aria-label="Últimos 7 días" hidden></div><div class="dias" id="dias" role="group" aria-label="Día de entrenamiento" hidden></div></div></header>
 <main class="w"><p id="aviso" class="mal" role="alert" hidden></p><div id="vista"></div></main>
 <dialog id="dlg" aria-labelledby="dlg-t"></dialog>
 <div id="abajo" hidden>
@@ -69,8 +75,17 @@ const el=(t,p={},...h)=>{const e=document.createElement(t);for(const k in p)k.st
 const boton=(t,f,p={})=>el("button",{type:"button",onclick:f,...p},t);
 const titulo=d=>d[0]+d.slice(1).toLowerCase();
 const enClaude=!!window.claude||/claude/.test(location.hostname),instalada=matchMedia("(display-mode:standalone)").matches||navigator.standalone===true;
-let E=null,dia="PECHO",vista="entrenar",elegido="",filas={},desde=0,pulso=0;
+let E=null,dia="PECHO",vista="entrenar",elegido="",filas={},pasada="",desde=0,pulso=0;
 const ahora=()=>Date.now();
+// pasada: el día anterior que se está viendo; vacío = hoy
+const situacion=ej=>{if(!pasada)return L.estado(E,ej,ahora());const reg=L.delDia(E,ej,pasada);return reg?{tipo:"pasado",reg}:{tipo:"pasado"}};
+const larga=f=>new Date(f+"T12:00").toLocaleDateString("es-AR",{weekday:"long",day:"numeric",month:"long"});
+const hechosEl=f=>E.registros.filter(r=>r.series.length&&L.iso(L.fin(r))===f);
+function irA(f){
+  const hoy=L.iso(ahora());if(!f||f>hoy)f=hoy;
+  pasada=f===hoy?"":f;filas={};const h=hechosEl(f);if(h.length)dia=h.at(-1).dia;
+  pintar();
+}
 
 function aviso(t){$("aviso").textContent=t;$("aviso").hidden=!t}
 function persistir(){try{localStorage.setItem(CLAVE,JSON.stringify(E));aviso("");return true}catch{aviso("Este celular no pudo guardar los datos. Copiá tus datos en Mi rutina antes de cerrar.");return false}}
@@ -79,7 +94,7 @@ function cuando(t){const d=new Date(t),h=d.toLocaleTimeString("es-AR",{hour:"2-d
 
 // ---------- entrenar ----------
 function mensajes(caja,ej){
-  const st=L.estado(E,ej,ahora()),reg=st.reg;
+  const st=situacion(ej),reg=st.reg;
   if(!reg)return caja.replaceChildren();
   const m=L.mensaje(E,reg,E.catalogo[ej].salto,st.tipo==="abierto"),c=L.consejo(reg);
   const fuente=f=>f?boton("Basado en: "+FUENTES[f].n,()=>verFuente(f)):el("p",{className:"sub"},"Criterio de la app");
@@ -96,9 +111,9 @@ function filaSerie(ej,f,n,ref,alGuardar){
     if(!s){if(lleno||f.reg){nota.className="mal";nota.textContent="Revisá"}return}
     if(f.reg)L.corregir(f.reg,f.n,s);
     else{
-      const x=L.guardar(E,ej,dia,s,ahora());
+      const x=pasada?L.guardarEn(E,ej,dia,s,pasada):L.guardar(E,ej,dia,s,ahora());
       if(x.error){pintar();return}
-      f.reg=x.reg;f.n=x.n;arrancar();
+      f.reg=x.reg;f.n=x.n;if(!pasada)arrancar();semana();
     }
     caja.classList.add("lista");persistir();alGuardar();
   };
@@ -111,7 +126,7 @@ const deSerie=(reg,n)=>{const s=reg.series[n];return{p:L.fmt(s.peso),r:String(s.
 const vacia=()=>({p:"",r:"",i:""});
 const CANDADO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 function tarjeta(ej){
-  const c=E.catalogo[ej],st=L.estado(E,ej,ahora()),ref=L.referencia(E,ej,st.reg),caja=el("article",{className:"ej",id:"ej-"+ej}),men=el("div",{"aria-live":"polite"});
+  const c=E.catalogo[ej],st=situacion(ej),ref=L.referencia(E,ej,st.reg,pasada?L.mediodia(pasada):undefined),caja=el("article",{className:"ej",id:"ej-"+ej}),men=el("div",{"aria-live":"polite"});
   const cabeza=()=>el("div",{className:"fila cabeza","aria-hidden":"true"},...["Serie","Peso","Rep","RIR"].map(t=>el("span",{},t)));
   caja.append(el("h3",{},c.nombre));
   if(st.tipo==="bloqueado"){
@@ -121,7 +136,7 @@ function tarjeta(ej){
     caja.append(k,men,det);mensajes(men,ej);return caja;
   }
   const s=L.sugerir(ref,c.salto);
-  caja.append(el("p",{style:"margin:4px 0 0;font-weight:600"},s.peso==null?"Hoy: elegí tu peso":`Hoy: ${L.fmt(s.peso)} kg × ${s.obj}`),el("p",{className:"sub"},s.porque),
+  caja.append(el("p",{style:"margin:4px 0 0;font-weight:600"},s.peso==null?(pasada?"Anotá lo que hiciste":"Hoy: elegí tu peso"):`${pasada?"Objetivo":"Hoy"}: ${L.fmt(s.peso)} kg × ${s.obj}`),el("p",{className:"sub"},s.porque),
     ...(ref?[el("p",{className:"sub"},`Antes (${fecha(L.fin(ref))}): `+ref.series.map(x=>`${L.fmt(x.peso)}×${x.rep}`).join(" · "))]:[]));
   let l=filas[ej];
   if(!l||(l.find(f=>f.reg)?.reg||null)!==(st.reg||null)){
@@ -131,14 +146,14 @@ function tarjeta(ej){
   const zona=el("div",{},cabeza(),...l.map((f,n)=>filaSerie(ej,f,n,ref,()=>{mensajes(men,ej)}))); 
   const quitar=boton("− Serie",()=>{
     const f=l.at(-1);if(!f)return;
-    const sacar=()=>{l.pop();if(f.reg){f.reg.series.splice(f.n,1);for(const x of l)if(x.reg===f.reg&&x.n>f.n)x.n--;if(!f.reg.series.length)E.registros=E.registros.filter(r=>r!==f.reg);persistir()}repintar()};
+    const sacar=()=>{l.pop();if(f.reg){f.reg.series.splice(f.n,1);for(const x of l)if(x.reg===f.reg&&x.n>f.n)x.n--;if(!f.reg.series.length)E.registros=E.registros.filter(r=>r!==f.reg);persistir();semana()}repintar()};
     f.reg?preguntar("¿Borro la última serie?",`${f.p} kg × ${f.r} ya está guardada.`,"Sí, borrar",sacar):sacar();
   });
   const repintar=()=>caja.replaceWith(tarjeta(ej));
   caja.append(zona,el("div",{className:"pie"},quitar,boton("+ Serie",()=>{l.push(vacia());repintar()})),men);
   mensajes(men,ej);return caja;
 }
-const verEntrenar=()=>[...E.rutina[dia].map(tarjeta),!E.rutina[dia].length&&el("p",{},"Este día no tiene ejercicios."),boton("+ Agregar ejercicio",()=>formulario(dia),{className:"ancho",id:"b-agregar"}),
+const verEntrenar=()=>[pasada&&el("div",{className:"ej",id:"dia-pasado"},el("b",{},"Estás viendo el "+larga(pasada)+"."),el("p",{className:"sub"},"Lo que anotes queda en ese día."),boton("Volver a hoy",()=>irA(""),{className:"liga"})),...E.rutina[dia].map(tarjeta),!E.rutina[dia].length&&el("p",{},"Este día no tiene ejercicios."),boton("+ Agregar ejercicio",()=>formulario(dia),{className:"ancho",id:"b-agregar"}),
   el("p",{className:"sub"},"RIR: cuántas repeticiones más podías hacer. Es opcional.")];
 
 // ---------- ventanas ----------
@@ -205,8 +220,16 @@ $("r-menos").onclick=()=>meta(-15);$("r-mas").onclick=()=>meta(15);$("r-fin").on
 
 // ---------- general ----------
 function cabecera(){$("hola").textContent=E?`Hola, ${E.nombre}.`:"Tu rutina y tu progreso, en tu celular."}
+function semana(){
+  const hoy=L.iso(ahora()),f=pasada||hoy;$("fecha").max=hoy;$("fecha").value=f;
+  $("semana").replaceChildren(...Array.from({length:7},(_,i)=>{
+    const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-6+i);const k=L.iso(d),h=hechosEl(k).length>0;
+    return el("button",{type:"button",id:"sem-"+i,className:h?"hecho":"","aria-pressed":String(k===f),"aria-label":larga(k)+(h?", con entrenamiento":", sin entrenamiento"),onclick(){irA(k)}},d.toLocaleDateString("es-AR",{weekday:"short"}).slice(0,3),el("b",{},String(d.getDate())));
+  }));
+}
+$("fecha").onchange=()=>{if($("fecha").value)irA($("fecha").value);else semana()};
 function pintar(){
-  cabecera();$("abajo").hidden=!E;$("dias").hidden=!E||vista!=="entrenar";
+  cabecera();$("abajo").hidden=!E;for(const i of["dias","semana","fecha"])$(i).hidden=!E||vista!=="entrenar";if(E)semana();
   if(!E)return $("vista").replaceChildren(...bienvenida());
   $("dias").replaceChildren(...L.DIAS.map(d=>boton(titulo(d),()=>{dia=d;pintar();scrollTo(0,0)},{"aria-pressed":String(d===dia)})));
   $("nav").replaceChildren(...[["entrenar","Entrenar"],["progreso","Progreso"],["consejos","Consejos"],["rutina","Mi rutina"]].map(([v,t])=>boton(t,()=>{vista=v;pintar();scrollTo(0,0)},{id:"nav-"+v,"aria-pressed":String(v===vista)})));
@@ -221,7 +244,8 @@ function bienvenida(){
 const escribiendo=()=>document.activeElement?.closest?.("#vista")&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
 function refrescar(){ // el bloqueo vence o empieza con la app abierta
   if(!E||vista!=="entrenar"||escribiendo()||$("dlg").open)return;
-  for(const i of E.rutina[dia]){const t=L.estado(E,i,ahora()).tipo;if(t!=="abierto"&&filas[i]?.some(f=>f.reg))delete filas[i];$("ej-"+i)?.querySelector("details[open]")||$("ej-"+i)?.replaceWith(tarjeta(i))}
+  semana();
+  for(const i of E.rutina[dia]){const t=situacion(i).tipo;if(t!=="abierto"&&t!=="pasado"&&filas[i]?.some(f=>f.reg))delete filas[i];$("ej-"+i)?.querySelector("details[open]")||$("ej-"+i)?.replaceWith(tarjeta(i))}
 }
 setInterval(refrescar,60000);document.addEventListener("visibilitychange",()=>{if(!document.hidden){refrescar();if(E)latir()}});
 addEventListener("storage",e=>{if(e.key===CLAVE&&e.newValue){const n=L.leerCopia(e.newValue);if(n){E=n;filas={};pintar()}}});
